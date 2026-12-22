@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#171717">
+<title>Stars Game</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#101010;--panel:#1b1b1b;--panel2:#242424;--line:#353535;--purple:#9b83e8;--gold:#f2c94c;--muted:#aaa}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#f6f6f6;font-family:Arial,Helvetica,sans-serif}
+button{font:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.app{height:100dvh;display:flex;flex-direction:column;padding:calc(13px + env(safe-area-inset-top)) 15px calc(82px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 0%,#252525 0%,transparent 43%),#101010}
+header{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:23px;font-weight:800}.brand span{color:#b49aff}
+.streak{background:none;padding:4px 8px;border-radius:14px;width:auto;height:50px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:31px;filter:drop-shadow(0 0 5px #ff8a35)}
+.streak:active{transform:scale(.95)}
+.streak b{position:static;font-size:17px;color:#f4f4f4;text-shadow:none;min-width:14px}
+main{flex:1;min-height:0;position:relative}
+.page{display:none;height:100%;min-height:0}
+.page.active{display:flex;flex-direction:column}
+.home{align-items:center;justify-content:flex-start;text-align:center;padding:6px 4px 12px;overflow-y:auto;overscroll-behavior:contain;gap:14px}
+.hero-block{display:flex;flex-direction:column;align-items:center;padding:8px 4px 2px}
+.hero-star{font-size:74px;filter:drop-shadow(0 0 22px #ffc928);margin-bottom:10px}
+.sub{color:#bcb7d3;line-height:1.45;font-size:15px;margin:0 0 12px;max-width:300px}
+.primary{width:100%;padding:16px;border-radius:17px;background:linear-gradient(135deg,#ffe77b,#ffb400);color:#21172e;font-weight:900;font-size:20px;margin-top:4px;box-shadow:0 6px 22px #ffb90035}
+.primary:active{transform:scale(.98)}
+
+.daily-card{width:100%;background:linear-gradient(160deg,#201d28,#141418 72%);border:1px solid #443b59;border-radius:22px;padding:15px 14px 14px;text-align:left;box-shadow:0 12px 30px #0007,inset 0 1px 0 #ffffff10}
+.daily-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.daily-title-wrap{display:flex;align-items:center;gap:8px}
+.daily-badge{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#9b83e833,#f2c94c22);border:1px solid #6a5696;display:grid;place-items:center;font-size:18px}
+.daily-title{font-size:16px;font-weight:800;color:#fff;line-height:1.15}
+.daily-sub{font-size:11px;color:#9f98b8;margin-top:2px}
+.daily-meta{font-size:12px;color:#ffe27a;font-weight:800;background:#2f281b;border:1px solid #755f2e;padding:5px 9px;border-radius:999px;white-space:nowrap}
+.daily-progress{height:6px;background:#2e2a39;border-radius:999px;overflow:hidden;margin-bottom:12px}
+.daily-progress>i{display:block;height:100%;background:linear-gradient(90deg,#8062d5,#c3a8ff,#ffe27a);border-radius:999px;transition:width .3s ease}
+.daily-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-height:196px;overflow-y:auto;padding:2px 2px 4px;scrollbar-width:thin;scrollbar-color:#62538d transparent}
+.day-slot{position:relative;background:linear-gradient(180deg,#25252b,#1c1c21);border:1px solid #383543;border-radius:13px;padding:7px 3px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#ddd;min-height:60px;transition:transform .15s,border-color .2s}
+.day-slot .d-num{font-size:9px;color:#9a95ac;font-weight:700;letter-spacing:.2px}
+.day-slot .d-ico{font-size:14px;line-height:1.1}
+.day-slot .d-pts{font-size:10px;font-weight:800;color:#ffe27a}
+.day-slot.milestone{border-color:#7d6630;background:linear-gradient(180deg,#30291b,#211d16)}
+.day-slot.claimed{background:linear-gradient(180deg,#1e3327,#17241c);border-color:#4b8a62;color:#9ee3b4}
+.day-slot.claimed .d-num,.day-slot.claimed .d-pts{color:#9ee3b4}
+.day-slot.current{background:linear-gradient(180deg,#443363,#2c233f);border-color:#d1bfff;box-shadow:0 0 14px #9b83e855,inset 0 1px 0 #ffffff2a;transform:translateY(-1px);animation:slotPulse 2s ease-in-out infinite}
+.day-slot.current .d-num{color:#efe8ff}
+.day-slot.current .d-pts{color:#ffe680}
+.day-slot.locked{opacity:.48}
+@keyframes slotPulse{0%,100%{box-shadow:0 0 10px #9b83e844,inset 0 1px 0 #ffffff20}50%{box-shadow:0 0 18px #b49aff80,inset 0 1px 0 #ffffff33}}
+.daily-claim-btn{width:100%;margin-top:12px;padding:13px 12px;border-radius:14px;background:#2a2635;color:#bfb8d6;border:1px solid #443d58;font-weight:800;font-size:14px;transition:transform .12s,filter .2s}
+.daily-claim-btn.ready{background:linear-gradient(135deg,#ffe77b,#ffb400);color:#21172e;border-color:#ffea94;box-shadow:0 6px 20px #ffb90040}
+.daily-claim-btn.ready:active{transform:scale(.98)}
+.daily-claim-btn:disabled{cursor:default;opacity:.92}
+
+.bottom{position:fixed;z-index:20;bottom:0;left:0;width:100%;height:calc(73px + env(safe-area-inset-bottom));padding:7px 10px env(safe-area-inset-bottom);display:flex;justify-content:space-around;align-items:center;background:#181818;border-top:1px solid #383838}
+.nav{background:none;color:#aaa;min-width:75px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
+.nav .ico{font-size:25px;line-height:1.1}.nav.active{color:var(--purple)}
+.section-title{font-size:24px;margin:8px 0 16px;flex:none}
+#tasks{overflow-y:auto;overscroll-behavior:contain;padding-bottom:10px}
+.task{background:#242424;border:1px solid #383838;border-radius:15px;padding:15px;margin-bottom:11px}
+.task-head{display:flex;align-items:center;gap:12px}
+.task-icon{width:42px;height:42px;border-radius:12px;background:#393044;display:grid;place-items:center;font-size:23px;flex:none}
+.task-info{flex:1;min-width:0}.task-name{font-weight:700;margin-bottom:5px}.task-desc{font-size:12px;color:#aaa}
+.task-reward{color:#b49aff;font-weight:800;white-space:nowrap}.task-section{font-size:17px;font-weight:900;margin:18px 2px 10px;color:#e8dcff}.task-start{margin-left:auto;flex:none;padding:7px 11px;border-radius:9px;background:#493b63;color:#f4edff;font-size:12px;font-weight:800;border:1px solid #79629f;white-space:nowrap}.task-start:active{transform:scale(.98)}.task.done{opacity:.82}
+.progress{height:6px;background:#414141;border-radius:9px;margin-top:12px;overflow:hidden}.progress>i{height:100%;display:block;background:linear-gradient(90deg,#8062d5,#c3a8ff);border-radius:9px}
+#rating{overflow:hidden}
+.list-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 0 12px;scrollbar-width:thin;scrollbar-color:#62538d transparent}
+.player{min-height:66px;display:flex;align-items:center;gap:8px;padding:8px 9px;margin-bottom:9px;border:1px solid #363636;border-radius:16px;background:#222}
+.player.rank1{background:linear-gradient(100deg,#544717,#302b1c);border:2px solid #88752b}
+.player.rank2{background:linear-gradient(100deg,#454545,#292929);border:2px solid #656565}
+.player.rank3{background:linear-gradient(100deg,#55351f,#30251e);border:2px solid #80502d}
+.medal{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:900;flex:none;background:#444;border:2px solid #666}
+.rating-banner{flex:none;text-align:center;padding:12px 12px;margin:2px 0 8px;border:1px solid #8e7330;border-radius:16px;background:linear-gradient(135deg,#4a3b18,#272316);box-shadow:0 5px 18px #0005}
+.rating-prize-text{font-size:13px;color:#fff0bd;line-height:1.4}
+.rating-prize-text b{font-size:15px;color:#ffe27a}
+.rank1 .medal{background:#d99b16;border-color:#f2cb4c}.rank2 .medal{background:#8c929a;border-color:#c4c9ce}.rank3 .medal{background:#d87527;border-color:#f2a04e}
+.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#493b63,#2c253b);font-size:16px;font-weight:800;color:#efe8ff;flex:none;border:2px solid #79629f;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.pname{font-weight:700;flex:1;min-width:0;font-size:14px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.prize{width:46px;height:46px;border-radius:10px;background:linear-gradient(145deg,#51421b,#302918);border:1px solid #b79535;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;font-weight:900;color:#ffe27a;flex:none;line-height:1;padding:2px}
+.prize small{font-size:11px;line-height:1}
+.task.done{border-color:#5b9b70;background:#1e3025}.task-status{font-size:11px;color:#8fdaa5;font-weight:800;margin-top:7px}.select-wrap{display:flex;flex-direction:column;justify-content:center;gap:14px;height:100%;padding:8px 2px}
+.mode-card{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:18px 15px;border-radius:16px;background:#242424;border:1px solid #484052;color:#fff}
+.mode-card:active{transform:scale(.99);background:#302a3a}
+.mode-emoji{font-size:38px;width:48px;text-align:center}
+.mode-card b{display:block;font-size:17px}.mode-card small{display:block;color:#aaa;font-size:12px;margin-top:5px}
+.mode-arrow{margin-left:auto;font-size:28px;color:#b49aff}
+.game-start{margin-top:0;flex:none}
+.scorebox{width:56px;height:46px;border-radius:10px;background:#403449;border:1px solid #665078;color:#d6c5ff;font-weight:800;font-size:12px;line-height:1.1;display:grid;place-items:center;padding:0 4px;flex:none;font-variant-numeric:tabular-nums;text-align:center}
+.rank1 .scorebox{background:#493b38;border-color:#8b6954}
+.my-rank{flex:none;margin-top:7px;padding:9px 10px;background:#292929;border:1px solid #4a4a4a;border-radius:16px;box-shadow:0 -7px 20px #0008}
+.my-label{font-size:10px;color:#b8a5e8;margin-bottom:5px;font-weight:700;letter-spacing:.4px}
+.myrow{display:flex;align-items:center;gap:8px}
+.myrow .scorebox{margin-left:auto}
+#game{gap:11px}
+#game:not(.playing) .game-head .stat{display:none}
+.game-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.game-head h2{font-size:21px;margin:7px 0}
+.stat{padding:9px 11px;background:#292929;border:1px solid #48405b;border-radius:11px;font-weight:800;white-space:nowrap}
+.game-area{position:relative;flex:1;min-height:220px;overflow:hidden;border:1px solid #51447a;border-radius:20px;background:radial-gradient(ellipse at 50% 30%,#303030,#111111);touch-action:pan-y;transition:filter .2s,border-color .2s,box-shadow .2s}
+.faller{position:absolute;top:-58px;width:54px;height:58px;background:none;font-size:38px;display:grid;place-items:center;animation:fall linear forwards;filter:drop-shadow(0 0 8px #ffd34e);user-select:none}.faller .sprite{display:block;transform-origin:50% 55%}.faller .sprite.spin-left{animation:spinLeft 2.8s linear infinite}.faller .sprite.spin-right{animation:spinRight 2.8s linear infinite}@keyframes spinLeft{from{transform:rotate(0)}to{transform:rotate(-360deg)}}@keyframes spinRight{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.faller.bomb{filter:drop-shadow(0 0 8px #ff4141)}
+.faller.snow{filter:drop-shadow(0 0 10px #7bdcff)}
+@keyframes fall{from{transform:translateY(0) rotate(-8deg)}to{transform:translateY(var(--distance)) rotate(15deg)}}
+.hint{text-align:center;color:#bcb7d3;font-size:13px;flex:none;margin:0}
+.secondary{width:100%;padding:13px;border-radius:13px;background:#353047;color:#fff;font-weight:700;flex:none}
+.result{align-items:center;justify-content:center;text-align:center;padding:20px}
+.result-num{font-size:55px;color:var(--gold);font-weight:900;margin:20px}
+.mode-card{min-height:92px;box-shadow:0 7px 20px #0003;transition:transform .15s,border-color .15s}
+.mode-card:active{transform:scale(.985);border-color:#9b83e8}
+.mode-emoji{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:#393044;font-size:34px}
+#chooseSnow .mode-emoji{background:#263b45}
+.game-head{min-height:48px}
+.game-back{width:38px;height:38px;flex:none;border-radius:12px;background:#292929;color:#eee;font-size:30px;line-height:1}
+.game-head h2{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.game-ready{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid #484052;border-radius:20px;background:radial-gradient(ellipse at 50% 30%,#302a3b,#171717 70%);padding:22px}
+.ready-emoji{font-size:88px;filter:drop-shadow(0 0 20px #b49aff);margin-bottom:14px}
+.ready-title{font-size:24px;font-weight:900}
+.game-start{max-width:340px;margin-top:28px}
+.faller{width:56px;height:60px;border-radius:50%;padding:0;outline:none;touch-action:manipulation}
+.faller:active{transform:scale(1.15)}
+.faller.star{filter:drop-shadow(0 0 12px #ffd34e)}
+.faller.snow{filter:drop-shadow(0 0 12px #7bdcff)}.faller.fire-visible{z-index:3;filter:drop-shadow(0 0 16px #9be8ff) drop-shadow(0 0 7px #fff);animation-duration:1.8s!important}
+.faller.firework{filter:drop-shadow(0 0 13px #ff7548)}
+.faller.flame{filter:drop-shadow(0 0 14px #ff9d32)}
+.game-area.ice-effect{border-color:#8bdfff;box-shadow:inset 0 0 45px #8bdfff55,0 0 18px #8bdfff35}
+.game-area.fire-effect{border-color:#ff9c42;box-shadow:inset 0 0 50px #ff9c4244,0 0 18px #ff9c4233}
+.burst{position:absolute;z-index:4;pointer-events:none;font-size:35px;animation:burst .5s ease-out forwards}
+@keyframes burst{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(1.8) translateY(-15px)}}
+.vapor{position:absolute;z-index:6;pointer-events:none;width:54px;height:58px;display:grid;place-items:center;font-size:31px;animation:vaporize .9s ease-out forwards;filter:blur(.2px) drop-shadow(0 0 10px #b8f4ff)}
+.vapor:before,.vapor:after{content:'✧  ·  ✦';position:absolute;color:#c9f7ff;font-size:13px;letter-spacing:3px;animation:vapor-particles .9s ease-out forwards}.vapor:after{font-size:10px;animation-delay:.08s;transform:rotate(35deg)}
+@keyframes vaporize{0%{opacity:1;transform:scale(1) translateY(0);filter:blur(0)}35%{opacity:1;transform:scale(1.18) translateY(-4px);filter:blur(1px)}70%{opacity:.65;transform:scale(.9) translateY(-12px);filter:blur(3px)}100%{opacity:0;transform:scale(.45) translateY(-25px);filter:blur(9px)}}
+@keyframes vapor-particles{0%{opacity:0;transform:translateY(5px) scale(.5)}35%{opacity:1}100%{opacity:0;transform:translateY(-28px) scale(1.5)}}
+.modal-backdrop{position:fixed;inset:0;z-index:50;background:#000a;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-backdrop.open{display:flex}
+.modal-card{width:100%;max-width:420px;max-height:82dvh;overflow-y:auto;background:#1d1d1d;border:1px solid #484052;border-radius:20px;padding:16px;box-shadow:0 16px 40px #0009}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.modal-head h3{margin:0;font-size:19px}
+.modal-close{width:34px;height:34px;border-radius:10px;background:#2e2e2e;color:#fff;font-size:18px}
+.streak-quest{background:#262626;border:1px solid #3c3c3c;border-radius:14px;padding:12px;margin-bottom:10px}
+.streak-quest-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800}
+.streak-reward{color:#ffe27a;white-space:nowrap}
+.streak-btn{margin-top:9px;width:100%;padding:9px;border-radius:10px;background:#493b63;color:#fff;font-weight:800;font-size:13px}
+.streak-btn.ready{background:linear-gradient(135deg,#ffe77b,#ffb400);color:#21172e}
+.streak-btn:disabled{opacity:.6;cursor:default}
+@media(max-height:650px){.hero-star{font-size:56px;margin-bottom:6px}.primary{margin-top:4px}.player{min-height:60px;padding:6px 8px}.ready-emoji{font-size:60px;margin-bottom:8px}.game-ready{padding:12px}.game-start{margin-top:15px}.game-area{min-height:180px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">⭐ Stars <span>Game</span></div>
+  <button type="button" class="streak" id="streakBtn" title="Задания серии"><span>🔥</span><b id="streak">1</b></button>
+</header>
+<main>
+  <section id="tasks" class="page">
+    <h2 class="section-title">📋 Задания</h2>
+    <div id="tasksList"></div>
+  </section>
+
+  <section id="home" class="page active home">
+    <div class="hero-block">
+      <div class="hero-star">⭐</div>
+      <p class="sub">Зарабатывай очки, выполняй задания<br>и поднимайся в рейтинге</p>
+      <button class="primary" id="playBtn">▶ Играть</button>
+    </div>
+
+    <div class="daily-card">
+      <div class="daily-top">
+        <div class="daily-title-wrap">
+          <div class="daily-badge">🎁</div>
+          <div>
+            <div class="daily-title">Ежедневные бонусы</div>
+            <div class="daily-sub">Заходи каждый день и забирай награду</div>
+          </div>
+        </div>
+        <div class="daily-meta" id="dailyMeta">0 / 31</div>
+      </div>
+      <div class="daily-progress"><i id="dailyProgressBar" style="width:0%"></i></div>
+      <div class="daily-grid" id="dailyGrid"></div>
+      <button type="button" class="daily-claim-btn" id="dailyClaimBtn">Забрать бонус</button>
+    </div>
+  </section>
+
+  <section id="rating" class="page">
+    <div class="rating-banner">
+      <div class="rating-prize-text">Первое место за месяц получает приз <b>50 ⭐</b></div>
+    </div>
+    <h2 class="section-title">🏆 Топ игроков</h2>
+    <div class="list-scroll" id="listScroll"><div id="leaderboard"></div></div>
+    <div class="my-rank" id="myRank">
+      <div class="my-label">ТВОЁ МЕСТО</div>
+      <div class="myrow">
+        <div class="medal" id="myPosition">—</div>
+        <div class="avatar" id="myAvatar">И</div>
+        <div class="pname" id="myName">Игрок</div>
+        <div class="scorebox" id="myScore">0</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="gameSelect" class="page">
+    <div class="select-wrap">
+      <h2 class="section-title">🎮 Выбери игру</h2>
+      <button class="mode-card" id="chooseStars">
+        <span class="mode-emoji">⭐</span><span><b>Ловить звёзды</b></span><span class="mode-arrow">›</span>
+      </button>
+      <button class="mode-card" id="chooseSnow">
+        <span class="mode-emoji">❄️</span><span><b>Ловить снежинки</b></span><span class="mode-arrow">›</span>
+      </button>
+      <button class="secondary" id="selectBack">Назад</button>
+    </div>
+  </section>
+
+  <section id="game" class="page">
+    <div class="game-head">
+      <button class="game-back" id="gameBack" aria-label="Назад">‹</button>
+      <h2 id="gameTitle">Ловить звёзды</h2>
+      <div class="stat">⏱ <span id="timer">30</span></div>
+      <div class="stat">🏆 <span id="score">0</span> очков</div>
+    </div>
+    <div class="game-ready" id="gameReady">
+      <div class="ready-emoji" id="readyEmoji">⭐</div>
+      <div class="ready-title" id="readyTitle">Ловить звёзды</div>
+      <button class="primary game-start" id="gameStartBtn">▶ Старт</button>
+    </div>
+    <div class="game-area" id="gameArea" style="display:none"></div>
+  </section>
+
+  <section id="result" class="page result">
+    <h1>Раунд завершён!</h1>
+    <p class="sub">Твои очки за раунд</p>
+    <div class="result-num">🏆 <span id="finalScore">0</span></div><div class="hint">очков рейтинга за игру</div>
+    <button class="primary" id="againBtn">Играть ещё</button>
+    <button class="secondary" id="toRatingBtn" style="margin-top:12px">Открыть рейтинг</button>
+  </section>
+</main>
+</div>
+
+<div class="modal-backdrop" id="streakModal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="streakModalTitle">
+    <div class="modal-head">
+      <h3 id="streakModalTitle">🔥 Задания серии</h3>
+      <button type="button" class="modal-close" id="streakClose" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="sub" style="margin-bottom:12px" id="streakSubtitle">Текущая серия: 1 дн.</div>
+    <div id="streakQuestsList"></div>
+  </div>
+</div>
+
+<nav class="bottom">
+  <button class="nav" data-page="tasks"><span class="ico">☑</span>Задания</button>
+  <button class="nav active" data-page="home"><span class="ico">⌂</span>Главная</button>
+  <button class="nav" data-page="rating"><span class="ico">🏆</span>Рейтинг</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const tg = window.Telegram?.WebApp || null;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  try {
+    tg.setHeaderColor?.('#171717');
+    tg.setBackgroundColor?.('#101010');
+  } catch {}
+}
+
+// Укажи сюда HTTPS-адрес твоего FastAPI бэкенда (без слеша в конце)
+const API_BASE = "https://your-domain.example";
+let remoteLeaderboard = [];
+
+const STORE = {
+  points:'sg_points', games:'sg_games', stars:'sg_stars',
+  snow:'sg_snow', safe:'sg_safe_stars', snowGame:'sg_snow_game', snowInStars:'sg_snow_in_stars', snowInSnow:'sg_snow_in_snow',
+  progress:'sg_task_progress', claimed:'sg_task_claimed',
+  daily:'sg_daily_v1', streakClaimed:'sg_streak_claimed_v1'
+};
+
+if(localStorage.getItem('sg_reset_v4') !== '1'){
+  ['sg_points','sg_games','sg_stars','sg_task_progress','sg_task_claimed',
+   'sg_snow','sg_safe_stars','sg_snow_game','sg_snow_in_stars','sg_snow_in_snow'].forEach(k=>localStorage.removeItem(k));
+  localStorage.setItem('sg_reset_v4','1');
+}
+
+let score=0, timeLeft=30, gameRunning=false, timerId=null, spawnId=null, gameStartedAt=0, nextSpecialAt=0;
+let gameMode='stars', totalPoints=Number(localStorage.getItem(STORE.points)||0);
+let gamesPlayed=Number(localStorage.getItem(STORE.games)||0);
+let starsCaught=Number(localStorage.getItem(STORE.stars)||0);
+let snowCaught=Number(localStorage.getItem(STORE.snow)||0);
+let safeStars=Number(localStorage.getItem(STORE.safe)||0);
+let bestStarsStreak=Number(localStorage.getItem('sg_best_stars_streak')||safeStars);
+let currentSnowStreak=0;
+let bestSnowStreak=Number(localStorage.getItem('sg_best_snow_streak')||0);
+let starsGamesPlayed=Number(localStorage.getItem('sg_stars_games')||0);
+let starsModePoints=Number(localStorage.getItem('sg_stars_mode_points')||0);
+let snowModePoints=Number(localStorage.getItem('sg_snow_mode_points')||0);
+let snowGameCaught=Number(localStorage.getItem(STORE.snowGame)||0);
+let snowInStars=Number(localStorage.getItem(STORE.snowInStars)||0);
+let snowInSnow=Number(localStorage.getItem(STORE.snowInSnow)||0);
+let snowGamesPlayed=Number(localStorage.getItem('sg_snow_games')||0);
+let fireMeltActive=false;
+let iceSlowActive=false;
+let taskProgress=JSON.parse(localStorage.getItem(STORE.progress)||'{}');
+let taskClaimed=JSON.parse(localStorage.getItem(STORE.claimed)||'{}');
+if(localStorage.getItem('sg_tasks_v10')!=='1'){taskProgress={};taskClaimed={};localStorage.setItem('sg_tasks_v10','1');}
+let streakClaimed=JSON.parse(localStorage.getItem(STORE.streakClaimed)||'{}');
+let effectTimeout=null;
+let dailyTimerId=null;
+let currentStreak=1;
+
+const STREAK_QUESTS=[
+  {id:'streak_5',days:5,reward:150},
+  {id:'streak_10',days:10,reward:250},
+  {id:'streak_20',days:20,reward:500},
+  {id:'streak_30',days:30,reward:1000}
+];
+
+function getTgProfile(){
+  const u=tg?.initDataUnsafe?.user;
+  if(!u){
+    return {id:'guest',name:'Игрок',photoUrl:'',initials:'И'};
+  }
+  const fullName=[u.first_name,u.last_name].filter(Boolean).join(' ').trim() || 'Игрок';
+  const initials=(u.first_name || 'И').slice(0,1).toUpperCase();
+  return {
+    id:String(u.id),
+    name:fullName,
+    photoUrl:u.photo_url || '',
+    initials
+  };
+}
+function fillAvatarEl(el,profile){
+  el.replaceChildren();
+  if(profile.photoUrl){
+    const img=document.createElement('img');
+    img.src=profile.photoUrl;
+    img.alt=profile.name;
+    img.onerror=()=>{img.remove();el.textContent=profile.initials;};
+    el.append(img);
+  }else{
+    el.textContent=profile.initials;
+  }
+}
+
+function getMonthKey(date=new Date()){
+  return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
+}
+function getTodayKey(date=new Date()){
+  return date.toLocaleDateString('en-CA');
+}
+function getDaysInMonth(date=new Date()){
+  return new Date(date.getFullYear(),date.getMonth()+1,0).getDate();
+}
+function buildMonthBonusList(daysCount){
+  return Array.from({length:daysCount},(_,i)=>{
+    const day=i+1;
+    const reward=25+day*5+(day%7===0?40:0);
+    return {day,reward,milestone:day%7===0||day===daysCount};
+  });
+}
+function loadDailyState(){
+  const monthKey=getMonthKey();
+  const daysCount=getDaysInMonth();
+  let state=null;
+  try{state=JSON.parse(localStorage.getItem(STORE.daily)||'null');}catch{}
+  if(!state || state.monthKey!==monthKey || state.daysCount!==daysCount){
+    state={monthKey,daysCount,nextIndex:0,lastClaimDate:''};
+    localStorage.setItem(STORE.daily,JSON.stringify(state));
+  }
+  return state;
+}
+function getTimeUntilNextBonus(){
+  const now=new Date();
+  const nextMidnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,0,0);
+  const diffMs=Math.max(0,nextMidnight-now);
+  const totalMinutes=Math.ceil(diffMs/60000);
+  const hours=Math.floor(totalMinutes/60);
+  const minutes=totalMinutes%60;
+  return {hours,minutes};
+}
+function updateDailyButtonText(){
+  const btn=$('dailyClaimBtn');
+  if(!btn)return;
+  const today=getTodayKey();
+  const rewards=buildMonthBonusList(dailyState.daysCount);
+  if(dailyState.nextIndex>=rewards.length){
+    btn.disabled=true;btn.classList.remove('ready');
+    btn.textContent='Все бонусы месяца забраны';
+    return;
+  }
+  if(dailyState.lastClaimDate===today){
+    const {hours,minutes}=getTimeUntilNextBonus();
+    btn.disabled=true;btn.classList.remove('ready');
+    btn.textContent='До следующего бонуса: '+hours+' ч '+minutes+' мин';
+  }else{
+    const nextReward=rewards[dailyState.nextIndex];
+    btn.disabled=false;btn.classList.add('ready');
+    btn.textContent='Забрать бонус (+'+nextReward.reward+' очков)';
+  }
+}
+function startDailyCountdown(){
+  if(dailyTimerId)clearInterval(dailyTimerId);
+  dailyTimerId=setInterval(()=>{
+    const prevToday=dailyState.lastClaimDate;
+    const nowToday=getTodayKey();
+    if(prevToday && prevToday!==nowToday){
+      renderDailyBonuses();
+    }else if(prevToday===nowToday){
+      updateDailyButtonText();
+    }
+  },15000);
+}
+let dailyState=loadDailyState();
+
+async function syncWithServer({ roundScore = 0, claimDaily = false, claimStreakId = null } = {}) {
+  const initData = tg?.initData || "";
+  if (!API_BASE || API_BASE.includes("your-domain.example") || !initData) return;
+
+  try {
+    const endpoint = (roundScore === 0 && !claimDaily && !claimStreakId) ? "/api/session" : "/api/sync";
+    const res = await fetch(API_BASE + endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        init_data: initData,
+        round_score: roundScore,
+        claim_daily: claimDaily,
+        claim_streak_id: claimStreakId,
+        stats: {
+          gamesPlayed, starsCaught, snowCaught, safeStars,
+          bestStarsStreak, bestSnowStreak, starsGamesPlayed, snowGamesPlayed,
+          starsModePoints, snowModePoints, snowGameCaught, snowInStars, snowInSnow,
+          taskClaimed
+        }
+      })
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const p = data.profile || data;
+
+    if (typeof p.points === "number") totalPoints = p.points;
+    if (typeof p.streak === "number") { currentStreak = p.streak; $('streak').textContent = currentStreak; }
+    if (p.streak_claimed) streakClaimed = p.streak_claimed;
+    if (p.daily_month_key) {
+      dailyState = {
+        monthKey: p.daily_month_key,
+        daysCount: getDaysInMonth(),
+        nextIndex: p.daily_next_index ?? dailyState.nextIndex,
+        lastClaimDate: p.daily_last_claim_date ?? dailyState.lastClaimDate
+      };
+    }
+    if (p.stats && typeof p.stats === "object") {
+      if (typeof p.stats.gamesPlayed === "number") gamesPlayed = Math.max(gamesPlayed, p.stats.gamesPlayed);
+      if (typeof p.stats.starsCaught === "number") starsCaught = Math.max(starsCaught, p.stats.starsCaught);
+      if (typeof p.stats.snowCaught === "number") snowCaught = Math.max(snowCaught, p.stats.snowCaught);
+      if (typeof p.stats.bestStarsStreak === "number") bestStarsStreak = Math.max(bestStarsStreak, p.stats.bestStarsStreak);
+      if (typeof p.stats.bestSnowStreak === "number") bestSnowStreak = Math.max(bestSnowStreak, p.stats.bestSnowStreak);
+      if (typeof p.stats.starsGamesPlayed === "number") starsGamesPlayed = Math.max(starsGamesPlayed, p.stats.starsGamesPlayed);
+      if (typeof p.stats.snowGamesPlayed === "number") snowGamesPlayed = Math.max(snowGamesPlayed, p.stats.snowGamesPlayed);
+      if (typeof p.stats.snowInStars === "number") snowInStars = Math.max(snowInStars, p.stats.snowInStars);
+      if (typeof p.stats.snowInSnow === "number") snowInSnow = Math.max(snowInSnow, p.stats.snowInSnow);
+      if (p.stats.taskClaimed && typeof p.stats.taskClaimed === "object") {
+        taskClaimed = { ...taskClaimed, ...p.stats.taskClaimed };
+      }
+    }
+    if (Array.isArray(data.leaderboard)) remoteLeaderboard = data.leaderboard;
+
+    saveAll();
+    renderDailyBonuses();
+    if ($('tasks').classList.contains('active')) renderTasks();
+    if ($('rating').classList.contains('active')) renderRating(remoteLeaderboard);
+  } catch (err) {
+    console.warn("Server sync failed:", err);
+  }
+}
+
+function triggerEffectHaptic(type){
+  const haptic=tg?.HapticFeedback;
+  const canHaptic=!tg?.isVersionAtLeast || tg.isVersionAtLeast('6.1');
+  if(type==='bomb'){
+    if(canHaptic){
+      haptic?.impactOccurred?.('heavy');
+      setTimeout(()=>haptic?.notificationOccurred?.('error'),90);
+    }
+    navigator.vibrate?.([85,45,120]);
+  }else if(type==='firework'){
+    if(canHaptic){
+      haptic?.impactOccurred?.('medium');
+      setTimeout(()=>haptic?.notificationOccurred?.('warning'),80);
+    }
+    navigator.vibrate?.([25,35,25,35,65]);
+  }
+}
+
+const taskDefinitions=[
+ {id:'stars_collect_100',icon:'⭐',name:'Собери 100 звёзд',goal:100,reward:25,stat:'starsCaught',mode:'stars'},
+ {id:'stars_collect_250',icon:'⭐',name:'Собери 250 звёзд',goal:250,reward:40,stat:'starsCaught',mode:'stars'},
+ {id:'stars_streak_25',icon:'🎯',name:'Поймай 25 подряд',goal:25,reward:40,stat:'bestStarsStreak',mode:'stars'},
+ {id:'stars_rounds_5',icon:'🎮',name:'Сыграй 5 раундов',goal:5,reward:30,stat:'starsGamesPlayed',mode:'stars'},
+ {id:'stars_rounds_10',icon:'🏆',name:'Сыграй 10 раундов',goal:10,reward:50,stat:'starsGamesPlayed',mode:'stars'},
+ {id:'snow_collect_100',icon:'❄️',name:'Собери 100 снежинок',goal:100,reward:25,stat:'snowInSnow',mode:'snow'},
+ {id:'snow_collect_250',icon:'❄️',name:'Собери 250 снежинок',goal:250,reward:40,stat:'snowInSnow',mode:'snow'},
+ {id:'snow_streak_25',icon:'🎯',name:'Поймай 25 подряд',goal:25,reward:40,stat:'bestSnowStreak',mode:'snow'},
+ {id:'snow_rounds_5',icon:'🎮',name:'Сыграй 5 раундов',goal:5,reward:30,stat:'snowGamesPlayed',mode:'snow'},
+ {id:'snow_rounds_10',icon:'🏆',name:'Сыграй 10 раундов',goal:10,reward:50,stat:'snowGamesPlayed',mode:'snow'}
+];
+
+function saveAll(){
+ localStorage.setItem(STORE.points,String(totalPoints));
+ localStorage.setItem(STORE.games,String(gamesPlayed));
+ localStorage.setItem(STORE.stars,String(starsCaught));
+ localStorage.setItem(STORE.snow,String(snowCaught));
+ localStorage.setItem(STORE.safe,String(safeStars));
+ localStorage.setItem('sg_best_stars_streak',String(bestStarsStreak));
+ localStorage.setItem('sg_best_snow_streak',String(bestSnowStreak));
+ localStorage.setItem('sg_stars_games',String(starsGamesPlayed));
+ localStorage.setItem('sg_stars_mode_points',String(starsModePoints));
+ localStorage.setItem('sg_snow_mode_points',String(snowModePoints));
+ localStorage.setItem(STORE.snowGame,String(snowGameCaught));
+ localStorage.setItem(STORE.snowInStars,String(snowInStars));
+ localStorage.setItem(STORE.snowInSnow,String(snowInSnow));
+ localStorage.setItem('sg_snow_games',String(snowGamesPlayed));
+ localStorage.setItem(STORE.progress,JSON.stringify(taskProgress));
+ localStorage.setItem(STORE.claimed,JSON.stringify(taskClaimed));
+ localStorage.setItem(STORE.daily,JSON.stringify(dailyState));
+ localStorage.setItem(STORE.streakClaimed,JSON.stringify(streakClaimed));
+}
+function showPage(id){
+ if(id!=='game')stopGame();
+ document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));
+ document.querySelectorAll('.bottom .nav').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+ if(id==='rating')renderRating(remoteLeaderboard);
+ if(id==='tasks')renderTasks();
+ if(id==='home')renderDailyBonuses();
+}
+function updateStreak(){
+ const today=getTodayKey();
+ const last=localStorage.getItem('sg_last');
+ let n=Number(localStorage.getItem('sg_streak')||0);
+ if(last!==today){
+  if(last){
+   const days=Math.round((new Date(today+'T12:00:00')-new Date(last+'T12:00:00'))/86400000);
+   n=days===1?n+1:1;
+  }else n=1;
+  localStorage.setItem('sg_last',today);
+  localStorage.setItem('sg_streak',String(n));
+ }
+ currentStreak=n||1;
+ $('streak').textContent=currentStreak;
+}
+function renderDailyBonuses(){
+ dailyState=loadDailyState();
+ const rewards=buildMonthBonusList(dailyState.daysCount);
+ const today=getTodayKey();
+ const alreadyToday=dailyState.lastClaimDate===today;
+
+ $('dailyMeta').textContent=dailyState.nextIndex+' / '+dailyState.daysCount;
+ const pct=Math.min(100,Math.round(dailyState.nextIndex/dailyState.daysCount*100));
+ $('dailyProgressBar').style.width=pct+'%';
+
+ const grid=$('dailyGrid');grid.replaceChildren();
+ rewards.forEach((item,idx)=>{
+  const slot=document.createElement('div');
+  const isClaimed=idx<dailyState.nextIndex;
+  const isCurrent=idx===dailyState.nextIndex && !alreadyToday;
+  let cls='day-slot';
+  if(item.milestone)cls+=' milestone';
+  if(isClaimed)cls+=' claimed';
+  else if(isCurrent)cls+=' current';
+  else cls+=' locked';
+  slot.className=cls;
+
+  const num=document.createElement('span');num.className='d-num';num.textContent='День '+item.day;
+  const ico=document.createElement('span');ico.className='d-ico';ico.textContent=isClaimed?'✅':isCurrent?'🎁':item.milestone?'👑':'🔒';
+  const pts=document.createElement('span');pts.className='d-pts';pts.textContent='+'+item.reward;
+  slot.append(num,ico,pts);grid.append(slot);
+ });
+
+ updateDailyButtonText();
+ startDailyCountdown();
+}
+function claimDailyBonus(){
+ dailyState=loadDailyState();
+ const today=getTodayKey();
+ const rewards=buildMonthBonusList(dailyState.daysCount);
+ if(dailyState.lastClaimDate===today || dailyState.nextIndex>=rewards.length)return;
+ const reward=rewards[dailyState.nextIndex];
+ dailyState.nextIndex+=1;
+ dailyState.lastClaimDate=today;
+ totalPoints+=reward.reward;
+ tg?.HapticFeedback?.notificationOccurred?.('success');
+ saveAll();
+ renderDailyBonuses();
+ if($('rating').classList.contains('active'))renderRating(remoteLeaderboard);
+ syncWithServer({ claimDaily: true });
+}
+function openStreakModal(){
+ $('streakSubtitle').textContent='Текущая серия: '+currentStreak+' дн.';
+ const list=$('streakQuestsList');list.replaceChildren();
+ STREAK_QUESTS.forEach(q=>{
+  const claimed=!!streakClaimed[q.id];
+  const reached=currentStreak>=q.days;
+  const pct=Math.min(100,Math.round(currentStreak/q.days*100));
+  const card=document.createElement('div');card.className='streak-quest';
+  const top=document.createElement('div');top.className='streak-quest-top';
+  top.innerHTML='<span>Достигни серии из '+q.days+' дней</span><span class="streak-reward">+'+q.reward+' очков</span>';
+  const bar=document.createElement('div');bar.className='progress';
+  bar.innerHTML='<i style="width:'+pct+'%"></i>';
+  const meta=document.createElement('div');meta.className='task-desc';meta.style.marginTop='6px';
+  meta.textContent=Math.min(currentStreak,q.days)+' / '+q.days+' дней';
+  const btn=document.createElement('button');btn.type='button';btn.className='streak-btn';
+  if(claimed){btn.disabled=true;btn.textContent='✓ Получено';}
+  else if(reached){
+   btn.classList.add('ready');btn.textContent='Забрать +'+q.reward+' очков';
+   btn.addEventListener('click',()=>{
+    if(streakClaimed[q.id] || currentStreak<q.days)return;
+    streakClaimed[q.id]=true;totalPoints+=q.reward;
+    tg?.HapticFeedback?.notificationOccurred?.('success');
+    saveAll();openStreakModal();
+    if($('rating').classList.contains('active'))renderRating(remoteLeaderboard);
+    syncWithServer({ claimStreakId: q.id });
+   });
+  }else{btn.disabled=true;btn.textContent='Ещё '+(q.days-currentStreak)+' дн.';}
+  card.append(top,bar,meta,btn);list.append(card);
+ });
+ $('streakModal').classList.add('open');
+ $('streakModal').setAttribute('aria-hidden','false');
+}
+function closeStreakModal(){
+ $('streakModal').classList.remove('open');
+ $('streakModal').setAttribute('aria-hidden','true');
+}
+
+function formatPoints(n){
+ n=Number(n)||0;
+ if(n>=1000000)return (n/1000000).toFixed(1).replace('.',',')+'M';
+ if(n>=10000)return Math.round(n/1000)+'K';
+ if(n>=1000)return (n/1000).toFixed(1).replace('.',',')+'K';
+ return String(n);
+}
+function getPlayers(remotePlayers=remoteLeaderboard){
+ const me=getTgProfile();
+ const map=new Map();
+ remotePlayers.forEach(p=>map.set(String(p.id),{...p,isMe:String(p.id)===me.id}));
+ map.set(me.id,{
+  id:me.id,
+  name:me.name,
+  photoUrl:map.get(me.id)?.photoUrl || me.photoUrl,
+  initials:me.initials,
+  points:totalPoints,
+  isMe:true
+ });
+ return [...map.values()].sort((a,b)=>b.points-a.points);
+}
+function renderRating(remotePlayers=remoteLeaderboard){
+ const me=getTgProfile();
+ $('myName').textContent=me.name;
+ fillAvatarEl($('myAvatar'),me);
+
+ const list=$('leaderboard');list.replaceChildren();
+ const players=getPlayers(remotePlayers);let myIndex=0;
+ players.forEach((p,i)=>{
+  if(p.isMe)myIndex=i;
+  const row=document.createElement('div');
+  row.className='player'+(i<3?' rank'+(i+1):'');
+  if(p.isMe)row.id='myRealRow';
+  const medal=document.createElement('div');medal.className='medal';medal.textContent=i+1;
+  const avatar=document.createElement('div');avatar.className='avatar';fillAvatarEl(avatar,p);
+  const name=document.createElement('div');name.className='pname';name.textContent=p.name;
+  const prize=document.createElement('div');prize.className='prize';
+  if(i===0){prize.innerHTML='<span>50</span><small>⭐</small>';prize.title='Приз: 50 Telegram Stars';}
+  else prize.style.visibility='hidden';
+  const points=document.createElement('div');points.className='scorebox';points.textContent=formatPoints(p.points);
+  row.append(medal,avatar,name,prize,points);list.append(row);
+ });
+ $('myPosition').textContent='#'+(myIndex+1);
+ $('myScore').textContent=formatPoints(totalPoints);
+ requestAnimationFrame(checkMyRow);
+}
+function checkMyRow(){
+ const row=$('myRealRow'),panel=$('myRank'),scroll=$('listScroll');
+ if(!row||!panel||!$('rating').classList.contains('active'))return;
+ const a=row.getBoundingClientRect(),b=scroll.getBoundingClientRect();
+ panel.style.display=(a.bottom>b.top&&a.top<b.bottom)?'none':'block';
+}
+$('listScroll').addEventListener('scroll',checkMyRow);
+
+function taskValue(stat){
+ return ({starsCaught,gamesPlayed,snowCaught,safeStars,bestStarsStreak,bestSnowStreak,starsGamesPlayed,snowGamesPlayed,snowInStars,snowInSnow})[stat]||0;
+}
+function updateTaskProgress(){
+ let awarded=false;
+ taskDefinitions.forEach(t=>{
+  taskProgress[t.id]=Math.min(t.goal,taskValue(t.stat));
+  if(taskProgress[t.id]>=t.goal&&!taskClaimed[t.id]){taskClaimed[t.id]=true;totalPoints+=t.reward;awarded=true;}
+ });
+ saveAll();
+ if($('tasks').classList.contains('active'))renderTasks();
+ if(awarded)renderRating(remoteLeaderboard);
+}
+function renderTasks(){
+ const box=$('tasksList');box.replaceChildren();
+ const groups=[{mode:'stars',title:'⭐ Ловить звёзды'},{mode:'snow',title:'❄️ Ловить снежинки'}];
+ function makeCard(t){
+  const done=!!taskClaimed[t.id];
+  const card=document.createElement('div');card.className='task'+(done?' done':'');
+  const head=document.createElement('div');head.className='task-head';
+  const ico=document.createElement('div');ico.className='task-icon';ico.textContent=t.icon;
+  const info=document.createElement('div');info.className='task-info';
+  const name=document.createElement('div');name.className='task-name';name.textContent=t.name;
+  info.append(name);
+  const reward=document.createElement('div');reward.className='task-reward';reward.textContent='+'+t.reward+' очков';
+  head.append(ico,info,reward);
+  const bar=document.createElement('div');bar.className='progress';
+  const fill=document.createElement('i');const progress=Math.min(taskValue(t.stat),t.goal);fill.style.width=Math.min(100,progress/t.goal*100)+'%';bar.append(fill);
+  const count=document.createElement('div');count.className='task-desc';count.style.marginTop='7px';count.textContent=progress.toLocaleString('ru-RU')+' / '+t.goal.toLocaleString('ru-RU');
+  card.append(head,bar,count);
+  if(done){const status=document.createElement('div');status.className='task-status';status.textContent='✓ Выполнено';card.append(status);}
+  else{const btn=document.createElement('button');btn.type='button';btn.className='task-start';btn.textContent='▶ Начать';btn.addEventListener('click',()=>chooseGame(t.mode));head.append(btn);}
+  return card;
+ }
+ groups.forEach(group=>{
+  const heading=document.createElement('div');heading.className='task-section';heading.textContent=group.title;box.append(heading);
+  taskDefinitions.filter(t=>t.mode===group.mode).forEach(t=>box.append(makeCard(t)));
+ });
+}
+function chooseGame(mode){
+ gameMode=mode;
+ stopGame();
+ score=0;timeLeft=30;
+ $('gameTitle').textContent=mode==='stars'?'Ловить звёзды':'Ловить снежинки';
+ $('readyTitle').textContent=mode==='stars'?'Ловить звёзды':'Ловить снежинки';
+ $('readyEmoji').textContent=mode==='stars'?'⭐':'❄️';
+ $('timer').textContent='30';$('score').textContent='0';
+ $('gameReady').style.display='flex';$('game').classList.remove('playing');
+ $('gameStartBtn').style.display='block';
+ $('gameArea').style.display='none';
+ $('gameArea').replaceChildren();
+ showPage('game');
+}
+function currentFallDuration(){
+ return Math.max(1.25,2.7-(30-timeLeft)*0.045)+(Math.random()*0.35);
+}
+function showBurst(area,x,y,emoji){
+ const burst=document.createElement('span');burst.className='burst';burst.textContent=emoji;
+ burst.style.left=x+'px';burst.style.top=y+'px';area.append(burst);
+ setTimeout(()=>burst.remove(),550);
+}
+function meltSnowflake(el,area){
+ if(!el || !el.isConnected || el.dataset.hit || el.dataset.melting)return;
+ el.dataset.melting='1';
+ const itemRect=el.getBoundingClientRect();
+ const areaRect=area.getBoundingClientRect();
+ const x=itemRect.left-areaRect.left+itemRect.width/2-27;
+ const y=itemRect.top-areaRect.top+itemRect.height/2-29;
+ score+=1;snowCaught++;snowInSnow++;currentSnowStreak++;bestSnowStreak=Math.max(bestSnowStreak,currentSnowStreak);
+ const vapor=document.createElement('span');vapor.className='vapor';vapor.textContent='💨';
+ vapor.style.left=x+'px';vapor.style.top=y+'px';area.append(vapor);
+ el.remove();
+ $('score').textContent=score;
+ setTimeout(()=>vapor.remove(),950);
+ updateTaskProgress();
+}
+function meltAtUpperQuarter(item,area){
+ if(!item || !item.isConnected || item.dataset.hit || item.dataset.melting || item.dataset.meltWatch)return;
+ item.dataset.meltWatch='1';
+ const check=()=>{
+  if(!item.isConnected || item.dataset.hit || item.dataset.melting){clearInterval(watch);return;}
+  const itemRect=item.getBoundingClientRect();
+  const areaRect=area.getBoundingClientRect();
+  const y=itemRect.top-areaRect.top;
+  if(y>=0 && y<=area.clientHeight*0.25){clearInterval(watch);meltSnowflake(item,area);}
+  else if(y>area.clientHeight*0.25){clearInterval(watch);}
+ };
+ const watch=setInterval(check,25);
+ check();
+}
+function applyEffect(kind,area){
+ area.classList.remove('ice-effect','fire-effect');
+ if(effectTimeout)clearTimeout(effectTimeout);
+ if(kind==='ice'){
+  iceSlowActive=true;area.classList.add('ice-effect');
+  area.querySelectorAll('.faller').forEach(el=>el.getAnimations().forEach(a=>a.playbackRate=.72));
+ }else{
+  area.classList.add('fire-effect');fireMeltActive=true;
+  area.querySelectorAll('.faller.snow').forEach(el=>meltAtUpperQuarter(el,area));
+ }
+ effectTimeout=setTimeout(()=>{
+  area.classList.remove('ice-effect','fire-effect');
+  if(kind==='ice')iceSlowActive=false;
+  if(kind==='fire')fireMeltActive=false;
+  area.querySelectorAll('.faller').forEach(el=>el.getAnimations().forEach(a=>a.playbackRate=1));
+ },1600);
+}
+function hitItem(type,item){
+ if(!gameRunning||item.dataset.hit)return;
+ item.dataset.hit='1';
+ const area=$('gameArea'),x=item.offsetLeft,y=item.offsetTop;
+ if(gameMode==='stars'){
+  if(type==='star'){score+=1;starsCaught++;safeStars++;bestStarsStreak=Math.max(bestStarsStreak,safeStars);tg?.HapticFeedback?.selectionChanged?.();}
+  else if(type==='bomb'){score=Math.max(0,score-3);safeStars=0;triggerEffectHaptic('bomb');showBurst(area,x,y,'💥');}
+  else if(type==='snow'){score+=2;snowCaught++;snowInStars++;applyEffect('ice',area);tg?.HapticFeedback?.impactOccurred?.('light');}
+ }else{
+  if(type==='snow'){score+=1;snowCaught++;snowInSnow++;currentSnowStreak++;bestSnowStreak=Math.max(bestSnowStreak,currentSnowStreak);tg?.HapticFeedback?.selectionChanged?.();}
+  else if(type==='firework'){score=Math.max(0,score-3);currentSnowStreak=0;triggerEffectHaptic('firework');showBurst(area,x,y,'🎆');}
+  else if(type==='flame'){applyEffect('fire',area);tg?.HapticFeedback?.impactOccurred?.('light');}
+ }
+ $('score').textContent=score;
+ item.remove();
+ updateTaskProgress();
+}
+function spawnItem(side='random'){
+ if(!gameRunning)return;
+ const area=$('gameArea');
+ const elapsed=(Date.now()-gameStartedAt)/1000;
+ const specialReady=timeLeft<=20;
+ const roll=Math.random();
+ let type;
+ if(gameMode==='stars'){
+  if(specialReady && elapsed>=nextSpecialAt){
+   type='snow';
+   const specialGap=timeLeft<=15?4.5+Math.random()*1.5:6+Math.random()*2;
+   nextSpecialAt=elapsed+specialGap;
+  }else{
+   type=roll<.06?'bomb':'star';
+  }
+ }else{
+  if(specialReady && elapsed>=nextSpecialAt){
+   type='flame';
+   const specialGap=timeLeft<=15?6+Math.random()*2:8+Math.random()*2;
+   nextSpecialAt=elapsed+specialGap;
+  }else{
+   type=roll<.06?'firework':'snow';
+  }
+ }
+ const symbols={star:'⭐',bomb:'💣',snow:'❄️',firework:'🎆',flame:'🔥'};
+ const item=document.createElement('button');
+ item.type='button';item.className='faller '+type;item.setAttribute('aria-label',type);
+ item.innerHTML='<span class="sprite '+(Math.random()<.5?'spin-left':'spin-right')+'">'+symbols[type]+'</span>';
+ const maxLeft=Math.max(0,area.clientWidth-58);
+ const left=side==='left'?Math.random()*maxLeft*.38:side==='right'?maxLeft*(.62+Math.random()*.38):Math.random()*maxLeft;
+ item.style.left=left+'px';
+ const fallDuration=currentFallDuration();
+ item.style.animationDuration=fallDuration+'s';
+ item.style.setProperty('--distance',(area.clientHeight+75)+'px');
+ item.addEventListener('click',()=>hitItem(type,item));
+ item.addEventListener('animationend',()=>item.remove());
+ area.append(item);
+ if(gameMode==='stars'&&iceSlowActive)item.getAnimations().forEach(a=>a.playbackRate=.72);
+ if(gameMode==='snow'&&type==='snow'&&fireMeltActive){item.classList.add('fire-visible');meltAtUpperQuarter(item,area);}
+}
+let spawnSide='right';
+function scheduleNextItem(){
+ if(!gameRunning)return;
+ const firstSide=spawnSide;
+ const secondSide=firstSide==='right'?'left':'right';
+ spawnSide=secondSide;
+ spawnItem(firstSide);
+ setTimeout(()=>{if(gameRunning)spawnItem(secondSide);},300);
+ let minDelay=1250,maxDelay=1650;
+ if(timeLeft<=20){minDelay=1050;maxDelay=1400;}
+ if(timeLeft<=15){minDelay=850;maxDelay=1150;}
+ const delay=minDelay+Math.random()*(maxDelay-minDelay);
+ spawnId=setTimeout(scheduleNextItem,delay);
+}
+function startGame(){
+ if(gameRunning)return;
+ score=0;timeLeft=30;gameRunning=true;gameStartedAt=Date.now();nextSpecialAt=0;
+ $('score').textContent='0';$('timer').textContent='30';
+ $('gameReady').style.display='none';$('game').classList.add('playing');
+ $('gameStartBtn').style.display='none';
+ $('gameArea').style.display='block';
+ $('gameArea').replaceChildren();
+ scheduleNextItem();
+ timerId=setInterval(()=>{
+  timeLeft--;$('timer').textContent=timeLeft;
+  if(timeLeft<=0)finishGame();
+ },1000);
+}
+function stopGame(){
+ gameRunning=false;
+ clearInterval(timerId);clearTimeout(spawnId);
+ timerId=spawnId=null;
+ if(effectTimeout)clearTimeout(effectTimeout);
+ effectTimeout=null;fireMeltActive=false;iceSlowActive=false;
+}
+function finishGame(){
+ stopGame();
+ gamesPlayed++;
+ if(gameMode==='snow')snowGamesPlayed++;else starsGamesPlayed++;
+ if(gameMode==='snow')snowModePoints+=score;else starsModePoints+=score;
+ totalPoints+=score;
+ saveAll();
+ updateTaskProgress();
+ $('finalScore').textContent=score;
+ showPage('result');
+ syncWithServer({ roundScore: score });
+}
+$('playBtn').addEventListener('click',()=>showPage('gameSelect'));
+$('dailyClaimBtn').addEventListener('click',claimDailyBonus);
+$('streakBtn').addEventListener('click',openStreakModal);
+$('streakClose').addEventListener('click',closeStreakModal);
+$('streakModal').addEventListener('click',e=>{if(e.target===$('streakModal'))closeStreakModal();});
+$('chooseStars').addEventListener('click',()=>chooseGame('stars'));
+$('chooseSnow').addEventListener('click',()=>chooseGame('snow'));
+$('selectBack').addEventListener('click',()=>showPage('home'));
+$('gameBack').addEventListener('click',()=>{stopGame();showPage('gameSelect')});
+$('gameStartBtn').addEventListener('click',startGame);
+$('againBtn').addEventListener('click',()=>chooseGame(gameMode));
+$('toRatingBtn').addEventListener('click',()=>showPage('rating'));
+document.querySelectorAll('.bottom .nav').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+updateStreak();
+renderDailyBonuses();
+updateTaskProgress();
+renderTasks();
+renderRating(remoteLeaderboard);
+syncWithServer();
+</script>
+</body>
+</html>
